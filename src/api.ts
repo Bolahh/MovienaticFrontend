@@ -851,12 +851,15 @@ export async function getListById(
 // ---------------------------------------------------------------------------
 
 export async function getUsers(
-  pageable: Pageable = {}
+  pageable: Pageable = {},
+  search?: string
 ): Promise<PageResponse<UserBasic>> {
   const params = new URLSearchParams();
   if (pageable.page != null) params.set('page', String(pageable.page));
   if (pageable.size != null) params.set('size', String(pageable.size));
   (pageable.sort ?? []).forEach((sort) => params.append('sort', sort));
+  const term = search?.trim();
+  if (term) params.set('search', term);
   const query = params.toString();
 
   return request<PageResponse<UserBasic>>(`/users${query ? `?${query}` : ''}`, {

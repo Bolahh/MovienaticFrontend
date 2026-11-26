@@ -209,6 +209,8 @@ export function MovieDetailPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [reviewError, setReviewError] = useState("");
   const [reviewSuccess, setReviewSuccess] = useState("");
+  // Casilla opcional del formulario para marcar la película como favorita.
+  const [markAsFavourite, setMarkAsFavourite] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<number | null>(null);
   const [votes, setVotes] = useState<Record<number, boolean>>({});
   const [votingReviewId, setVotingReviewId] = useState<number | null>(null);
@@ -424,15 +426,17 @@ export function MovieDetailPage() {
       const userId =
         currentUserId ?? (await getUserIdByUsername(auth.username));
 
+      let successMessage = "";
+
       if (myReview?.id != null) {
         await updateReview(userId, myReview.id, {
           content,
           rating: reviewRating,
         });
-        setReviewSuccess("Reseña actualizada correctamente.");
+        successMessage = "Reseña actualizada correctamente.";
       } else {
         await addReview(userId, { movieId: id, content, rating: reviewRating });
-        setReviewSuccess("Reseña publicada correctamente.");
+        successMessage = "Reseña publicada correctamente.";
 
         // Actualización optimista: la media y el número de valoraciones cambian
         // al instante, sin esperar al refresco de la ficha.
@@ -457,6 +461,42 @@ export function MovieDetailPage() {
           };
         });
       }
+
+      // Al guardar una reseña, la película deja de estar pendiente.
+      const extraMessages: string[] = [];
+      if (isPending) {
+        try {
+          await removePending(userId, id);
+          setIsPending(false);
+          extraMessages.push("La película se ha quitado de pendientes.");
+        } catch {
+          setReviewError(
+            "La reseña se guardó, pero no se pudo quitar la película de pendientes.",
+          );
+        }
+      }
+
+      // Si el usuario marcó la casilla, la añadimos a favoritas.
+      if (markAsFavourite && !isFavourite) {
+        try {
+          await addFavourite(userId, id);
+          setIsFavourite(true);
+          extraMessages.push("La película se ha añadido a favoritas.");
+        } catch (e) {
+          setReviewError(
+            e instanceof Error
+              ? `La reseña se guardó, pero no se pudo añadir a favoritas: ${e.message}`
+              : "La reseña se guardó, pero no se pudo añadir a favoritas.",
+          );
+        }
+      }
+
+      setMarkAsFavourite(false);
+      setReviewSuccess(
+        extraMessages.length
+          ? `${successMessage} ${extraMessages.join(" ")}`
+          : successMessage,
+      );
 
       // Refrescamos la ficha y la lista para reflejar la media y la reseña.
       const [detail, movieReviews] = await Promise.all([
@@ -733,7 +773,7 @@ export function MovieDetailPage() {
               />
 
               <div className="relative flex flex-col gap-8 p-6 sm:p-9 md:flex-row md:gap-10 lg:p-10">
-                <div className="mx-auto w-44 shrink-0 overflow-hidden rounded-2xl bg-ink/5 shadow-[0_30px_60px_-30px_rgba(16,12,30,0.7)] ring-1 ring-line/10 sm:w-52 md:mx-0 md:w-60 lg:w-64">
+                <div className="mx-auto w-44 shrink-0 self-start overflow-hidden rounded-2xl bg-ink/5 shadow-[0_30px_60px_-30px_rgba(16,12,30,0.7)] ring-1 ring-line/10 sm:w-52 md:mx-0 md:w-60 lg:w-64">
                   <div className="relative aspect-[2/3] bg-gradient-to-br from-[#241d38] via-[#191524] to-[#12212e]">
                     <img
                       src={poster}
@@ -1073,6 +1113,31 @@ export function MovieDetailPage() {
                       placeholder="¿Qué te ha parecido la película?"
                       className="w-full resize-y rounded-xl border border-transparent bg-ink/5 px-3.5 py-3 text-sm leading-relaxed text-ink placeholder:text-faint transition-colors focus:border-accent/30 focus:bg-surface-2 focus:outline-none focus:ring-2 focus:ring-accent/15"
                     />
+
+                    {!isFavourite && (
+                      <label
+                        htmlFor="review-favourite"
+                        className="mt-4 flex cursor-pointer items-center gap-2.5 rounded-xl border border-line/10 bg-ink/[0.03] px-3.5 py-3 text-sm text-muted transition-colors hover:border-line/20"
+                      >
+                        <input
+                          id="review-favourite"
+                          type="checkbox"
+                          checked={markAsFavourite}
+                          onChange={(event) => {
+                            setMarkAsFavourite(event.target.checked);
+                            setReviewError("");
+                            setReviewSuccess("");
+                          }}
+                          className="h-4 w-4 shrink-0 rounded border-line/20"
+                        />
+                        <span>
+                          Añadir también a{" "}
+                          <strong className="font-semibold text-ink">
+                            favoritas
+                          </strong>
+                        </span>
+                      </label>
+                    )}
 
                     <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <span className="text-xs text-faint">

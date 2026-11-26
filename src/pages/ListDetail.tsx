@@ -15,6 +15,7 @@ import { useAuthFlow } from '../components/AuthFlow';
 import { Loading, ErrorState } from '../components/Spinner';
 import { MovieCard } from '../components/MovieCard';
 import Button from '../components/Button';
+import { useListLikes } from '../lib/useListLikes';
 
 export function ListDetailPage() {
   const { userId, listId } = useParams();
@@ -22,6 +23,17 @@ export function ListDetailPage() {
 
   const profileId = userId ? Number(userId) : null;
   const numericListId = listId ? Number(listId) : null;
+
+  const {
+    likedIds,
+    busyId: likeBusyId,
+    error: likeError,
+    toggleLike,
+  } = useListLikes({
+    isAuthenticated: auth.isAuthenticated,
+    username: auth.username,
+    onRequireLogin: auth.openLogin,
+  });
 
   const [detail, setDetail] = useState<UserDetail | null>(null);
   const [list, setList] = useState<UserMovieList | null>(null);
@@ -98,13 +110,26 @@ export function ListDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId, numericListId, page]);
 
+  const handleToggleLike = async () => {
+    if (!list) return;
+    const result = await toggleLike(list.id);
+    if (!result) return;
+    setList((prev) =>
+      prev ? { ...prev, likeCount: result.likeCount } : prev,
+    );
+  };
+
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar onLogin={auth.openLogin} onRegister={auth.openRegister} />
 
       <main className="page-container flex-1 py-10 sm:py-14">
-        <BackLink to={profileId ? `/users/${profileId}` : '/profile'} className="mb-7">
-          Volver al perfil
+        <BackLink
+          to={profileId ? `/users/${profileId}` : '/profile'}
+          back
+          className="mb-7"
+        >
+          Volver
         </BackLink>
 
         {loading ? (
@@ -114,10 +139,49 @@ export function ListDetailPage() {
         ) : list ? (
           <>
             <header className="surface p-6 sm:p-8">
-              <span className="eyebrow mb-2.5">Lista de películas</span>
-              <h1 className="font-heading text-3xl font-extrabold tracking-tight text-ink">
-                {list.name}
-              </h1>
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <span className="eyebrow mb-2.5">Lista de películas</span>
+                  <h1 className="font-heading text-3xl font-extrabold tracking-tight text-ink">
+                    {list.name}
+                  </h1>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleToggleLike}
+                  disabled={likeBusyId === list.id}
+                  aria-pressed={likedIds.has(list.id)}
+                  aria-label={
+                    likedIds.has(list.id)
+                      ? 'Quitar me gusta'
+                      : 'Me gusta'
+                  }
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-60 ${
+                    likedIds.has(list.id)
+                      ? 'bg-accent text-white'
+                      : 'bg-accent-soft text-accent hover:bg-accent/15'
+                  }`}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill={
+                      likedIds.has(list.id) ? 'currentColor' : 'none'
+                    }
+                    stroke="currentColor"
+                    strokeWidth={1.8}
+                    className="h-4 w-4"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 21s-7.5-4.6-9.6-9.1C.8 8.6 2.4 5 5.8 5c2 0 3.4 1.1 4.2 2.4.4.6.6 1.2.6 1.2h2.8s.2-.6.6-1.2C14.8 6.1 16.2 5 18.2 5c3.4 0 5 3.6 3.4 6.9C19.5 16.4 12 21 12 21Z" />
+                  </svg>
+                  {list.likeCount ?? 0}
+                </button>
+              </div>
+
+              {likeError && (
+                <p className="mt-3 text-sm text-red-600">{likeError}</p>
+              )}
               {list.description && (
                 <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
                   {list.description}
