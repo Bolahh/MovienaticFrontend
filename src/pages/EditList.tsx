@@ -5,12 +5,13 @@ import {
   useState,
   type FormEvent,
 } from 'react';
-import { Link, useParams } from '../router';
+import { Link, useNavigate, useParams } from '../router';
 import {
   getListMovies,
   getLists,
   getMovies,
   getUserIdByUsername,
+  removeList,
   updateList,
   type MovieSummary,
   type UserMovieList,
@@ -27,6 +28,7 @@ const PAGE_SIZE = 100;
 export function EditListPage() {
   const { listId } = useParams();
   const auth = useAuthFlow();
+  const navigate = useNavigate();
   const numericListId = listId ? Number(listId) : null;
 
   const [currentUserId, setCurrentUserId] = useState<number | null>(null);
@@ -41,6 +43,10 @@ export function EditListPage() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [saveSuccess, setSaveSuccess] = useState('');
+
+  const [deleting, setDeleting] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<MovieSummary[]>([]);
@@ -221,6 +227,23 @@ export function EditListPage() {
     }
   };
 
+  const handleDelete = async () => {
+    if (currentUserId == null || numericListId == null) return;
+
+    setDeleting(true);
+    setDeleteError('');
+
+    try {
+      await removeList(currentUserId, numericListId);
+      navigate('/myLists');
+    } catch (e) {
+      setDeleteError(
+        e instanceof Error ? e.message : 'No se pudo eliminar la lista.',
+      );
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar onLogin={auth.openLogin} onRegister={auth.openRegister} />
@@ -355,6 +378,72 @@ export function EditListPage() {
                     </p>
                   )}
                 </form>
+
+                <div className="mt-6 border-t border-line/10 pt-5">
+                  <h3 className="text-sm font-semibold text-ink">
+                    Eliminar lista
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-faint">
+                    Se borrarán la lista y sus «me gusta». Las películas
+                    seguirán disponibles en el catálogo.
+                  </p>
+
+                  {confirmingDelete ? (
+                    <div className="mt-3 rounded-xl border border-danger/20 bg-danger-soft p-3">
+                      <p className="text-sm text-danger">
+                        ¿Seguro que quieres eliminar «{list.name}»? Esta acción
+                        no se puede deshacer.
+                      </p>
+                      <div className="mt-3 flex gap-2">
+                        <Button
+                          type="button"
+                          variant="danger"
+                          size="sm"
+                          disabled={deleting}
+                          onClick={handleDelete}
+                          className="flex-1"
+                        >
+                          {deleting ? 'Eliminando…' : 'Sí, eliminar'}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={deleting}
+                          onClick={() => {
+                            setConfirmingDelete(false);
+                            setDeleteError('');
+                          }}
+                          className="flex-1"
+                        >
+                          Cancelar
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      className="mt-3 w-full"
+                      onClick={() => {
+                        setConfirmingDelete(true);
+                        setDeleteError('');
+                      }}
+                    >
+                      Eliminar lista
+                    </Button>
+                  )}
+
+                  {deleteError && (
+                    <p
+                      role="alert"
+                      className="mt-3 rounded-xl border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-sm text-danger"
+                    >
+                      {deleteError}
+                    </p>
+                  )}
+                </div>
               </div>
 
               {/* Columna 2: películas dentro de la lista */}

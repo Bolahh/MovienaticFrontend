@@ -19,6 +19,7 @@ import { PublicListCard } from "../components/PublicListCard";
 import { Footer } from "../components/Footer";
 import { useAuthFlow } from "../components/AuthFlow";
 import { Loading, ErrorState } from "../components/Spinner";
+import { useListLikes } from "../lib/useListLikes";
 
 type HeroMovie = {
   id: number;
@@ -146,6 +147,16 @@ async function loadHomeData(): Promise<HomeData> {
 export function Home() {
   const auth = useAuthFlow();
 
+  const {
+    likedIds: likedListIds,
+    busyId: listLikeBusyId,
+    toggleLike: toggleListLike,
+  } = useListLikes({
+    isAuthenticated: auth.isAuthenticated,
+    username: auth.username,
+    onRequireLogin: auth.openLogin,
+  });
+
   const [data, setData] = useState<HomeData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -219,6 +230,23 @@ export function Home() {
     } finally {
       setPendingBusyId(null);
     }
+  };
+
+  const handleToggleListLike = async (listId: number) => {
+    const result = await toggleListLike(listId);
+    if (!result) return;
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            lists: prev.lists.map((list) =>
+              list.id === listId
+                ? { ...list, likeCount: result.likeCount }
+                : list,
+            ),
+          }
+        : prev,
+    );
   };
 
   return (
@@ -316,7 +344,13 @@ export function Home() {
               ) : (
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
                   {data.lists.map((list) => (
-                    <PublicListCard key={list.id} list={list} />
+                    <PublicListCard
+                      key={list.id}
+                      list={list}
+                      liked={likedListIds.has(list.id)}
+                      likeBusy={listLikeBusyId === list.id}
+                      onToggleLike={() => handleToggleListLike(list.id)}
+                    />
                   ))}
                 </div>
               )}
