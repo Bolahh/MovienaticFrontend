@@ -65,7 +65,9 @@ export type AuthResponse = {
 };
 
 export type RegisterResponse = {
-  message: string;
+  id: number;
+  username: string;
+  photoURL?: string | null;
 };
 
 export type MovieFilter = {
@@ -377,11 +379,16 @@ async function request<T>(
   });
 
   // Token caducado o revocado: intentamos refrescar y repetir una sola vez.
-  if (response.status === 401 && auth && retry) {
-    const refreshed = await refreshSession();
-    if (refreshed) {
-      return request<T>(path, { ...options, retry: false });
+  if (response.status === 401 && auth) {
+    if (retry) {
+      const refreshed = await refreshSession();
+      if (refreshed) {
+        return request<T>(path, { ...options, retry: false });
+      }
     }
+    // Si tras refrescar seguimos sin autenticación, la sesión ya no sirve:
+    // la limpiamos para que la interfaz pida volver a iniciar sesión.
+    clearAuthSession();
   }
 
   if (!response.ok) {
@@ -598,10 +605,9 @@ export async function getUserIdByUsername(username: string): Promise<number> {
 export async function addReview(
   userId: number,
   data: { movieId: number; content: string; rating: number }
-): Promise<void> {
-  await request<string>(`/users/${userId}/reviews`, {
+): Promise<Review> {
+  return request<Review>(`/users/${userId}/reviews`, {
     method: 'POST',
-    responseType: 'text',
     body: {
       movieId: data.movieId,
       content: data.content,

@@ -427,6 +427,7 @@ export function MovieDetailPage() {
         currentUserId ?? (await getUserIdByUsername(auth.username));
 
       let successMessage = "";
+      let createdReview: Review | null = null;
 
       if (myReview?.id != null) {
         await updateReview(userId, myReview.id, {
@@ -435,7 +436,11 @@ export function MovieDetailPage() {
         });
         successMessage = "Reseña actualizada correctamente.";
       } else {
-        await addReview(userId, { movieId: id, content, rating: reviewRating });
+        createdReview = await addReview(userId, {
+          movieId: id,
+          content,
+          rating: reviewRating,
+        });
         successMessage = "Reseña publicada correctamente.";
 
         // Actualización optimista: la media y el número de valoraciones cambian
@@ -498,25 +503,38 @@ export function MovieDetailPage() {
           : successMessage,
       );
 
-      // Refrescamos la ficha y la lista para reflejar la media y la reseña.
-      const [detail, movieReviews] = await Promise.all([
-        getMovieDetail(id),
-        getMovieReviews(id),
-      ]);
-      setMovie(detail);
-      setReviews(movieReviews);
+      // La reseña nueva ya viene en el cuerpo del POST, así que la añadimos al
+      // estado sin pedir otra vez la lista de reseñas. En una edición sí
+      // refrescamos la ficha para recalcular la media con los datos del backend.
+      if (createdReview !== null) {
+        const review = createdReview;
+        setReviews((prev) =>
+          prev.some((item) => item.id === review.id)
+            ? prev
+            : [...prev, review],
+        );
+      } else {
+        const [detail, movieReviews] = await Promise.all([
+          getMovieDetail(id),
+          getMovieReviews(id),
+        ]);
+        setMovie(detail);
+        setReviews(movieReviews);
+      }
     } catch (e) {
       const status = (e as { status?: number }).status;
       setReviewError(
         status === 409
           ? "Ya has escrito una reseña para esta película."
-          : status === 403
-            ? "No puedes modificar una reseña que no es tuya."
-            : status === 404
-              ? "La reseña ya no existe. Recarga la página."
-              : e instanceof Error
-                ? e.message
-                : "No se pudo guardar la reseña.",
+          : status === 401
+            ? "Tu sesión ha caducado. Vuelve a iniciar sesión y prueba de nuevo."
+            : status === 403
+              ? "No puedes modificar una reseña que no es tuya."
+              : status === 404
+                ? "La reseña ya no existe. Recarga la página."
+                : e instanceof Error
+                  ? e.message
+                  : "No se pudo guardar la reseña.",
       );
     } finally {
       setReviewSubmitting(false);
@@ -552,8 +570,13 @@ export function MovieDetailPage() {
       setMovie(detail);
       setReviews(movieReviews);
     } catch (e) {
+      const status = (e as { status?: number }).status;
       setReviewError(
-        e instanceof Error ? e.message : "No se pudo borrar la reseña.",
+        status === 401
+          ? "Tu sesión ha caducado. Vuelve a iniciar sesión y prueba de nuevo."
+          : e instanceof Error
+            ? e.message
+            : "No se pudo borrar la reseña.",
       );
     } finally {
       setReviewDeleting(false);

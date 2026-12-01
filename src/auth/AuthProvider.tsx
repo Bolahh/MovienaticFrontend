@@ -176,7 +176,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (username: string, email: string, password: string) => {
       await registerRequest({ username, email, password });
 
-      // El backend solo confirma el registro, así que iniciamos sesión.
+      // El registro devuelve el usuario creado, pero no tokens, así que
+      // iniciamos sesión a continuación.
       try {
         await login(email, password);
       } catch {

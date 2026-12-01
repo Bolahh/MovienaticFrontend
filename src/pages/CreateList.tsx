@@ -171,18 +171,21 @@ export function CreateListPage() {
         currentUserId ?? (await getUserIdByUsername(auth.username));
 
       // Una sola petición atómica: crea la lista con todas las películas
-      // seleccionadas en el borrador.
-      await addList(
+      // seleccionadas en el borrador y devuelve la lista ya creada.
+      const created = await addList(
         userId,
         name,
         description,
         selectedMovies.map((movie) => movie.id),
       );
 
-      // Refrescamos la biblioteca para mostrar la lista creada con sus pósters.
-      const updatedLists = await getLists(userId);
-
-      setLists(updatedLists);
+      // Usamos el recurso que devuelve el POST en lugar de volver a pedir la
+      // biblioteca. Ordenamos igual que getLists (por nombre).
+      setLists((prev) =>
+        [...prev.filter((list) => list.id !== created.id), created].sort(
+          (a, b) => a.name.localeCompare(b.name),
+        ),
+      );
       setListName("");
       setListDescription("");
       setSelectedMovies([]);
