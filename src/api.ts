@@ -907,10 +907,9 @@ export async function getFollowers(userId: number): Promise<UserBasic[]> {
 export async function followUser(
   userId: number,
   targetUserId: number
-): Promise<void> {
-  await request<string>(`/users/${userId}/following/${targetUserId}`, {
-    method: 'POST',
-    responseType: 'text',
+): Promise<UserBasic> {
+  return request<UserBasic>(`/users/${userId}/following/${targetUserId}`, {
+    method: 'PUT',
   });
 }
 
